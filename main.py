@@ -1,19 +1,34 @@
-import sys
 import os
-from pathlib import Path
+import sys
 from io import BytesIO
+from pathlib import Path
 
 import fitz
 from PIL import Image
-from PyQt6.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QLabel, QLineEdit, QPushButton, QSpinBox, QSlider, QFileDialog,
-    QProgressBar, QMessageBox, QFrame, QGraphicsDropShadowEffect,
-    QSizePolicy, QScrollArea,
+from PyQt6.QtCore import Qt, QThread, pyqtSignal
+from PyQt6.QtGui import (
+    QColor,
+    QDragEnterEvent,
+    QDropEvent,
+    QFont,
 )
-from PyQt6.QtCore import Qt, QThread, pyqtSignal, QMimeData, QSize
-from PyQt6.QtGui import QFont, QColor, QDragEnterEvent, QDropEvent, QPalette, QIcon, QPainter
-
+from PyQt6.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QFrame,
+    QGraphicsDropShadowEffect,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QScrollArea,
+    QSlider,
+    QVBoxLayout,
+    QWidget,
+)
 
 ACCENT = "#4f6df5"
 ACCENT_HOVER = "#3a56d4"
@@ -275,14 +290,22 @@ class CompressWorker(QThread):
 
                 scale = self.dpi / 300
                 if scale < 1:
-                    new_size = (max(1, int(original_width * scale)), max(1, int(original_height * scale)))
+                    new_size = (
+                        max(1, int(original_width * scale)),
+                        max(1, int(original_height * scale)),
+                    )
                     image = image.resize(new_size, Image.Resampling.LANCZOS)
 
                 if image.mode in ("RGBA", "P"):
                     image = image.convert("RGB")
 
                 img_buffer = BytesIO()
-                image.save(img_buffer, format="JPEG", quality=self.quality, dpi=(self.dpi, self.dpi))
+                image.save(
+                    img_buffer,
+                    format="JPEG",
+                    quality=self.quality,
+                    dpi=(self.dpi, self.dpi),
+                )
                 img_buffer.seek(0)
                 compressed_bytes = img_buffer.read()
 
@@ -312,12 +335,16 @@ class DropZone(QFrame):
         layout.setSpacing(6)
 
         icon_label = QLabel("📄")
-        icon_label.setStyleSheet("font-size: 32px; background: transparent; border: none;")
+        icon_label.setStyleSheet(
+            "font-size: 32px; background: transparent; border: none;"
+        )
         icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(icon_label)
 
         hint = QLabel("拖放 PDF 文件到此处，或点击选择")
-        hint.setStyleSheet(f"font-size: 13px; color: {TEXT_SECONDARY}; background: transparent; border: none;")
+        hint.setStyleSheet(
+            f"font-size: 13px; color: {TEXT_SECONDARY}; background: transparent; border: none;"
+        )
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(hint)
 
@@ -454,11 +481,17 @@ class PDFCompressorWindow(QMainWindow):
         preset_row = QHBoxLayout()
         preset_row.setSpacing(8)
         self.presets = []
-        for name, dpi, quality in [("高质量", 200, 90), ("均衡", 140, 75), ("最小体积", 80, 50)]:
+        for name, dpi, quality in [
+            ("高质量", 200, 90),
+            ("均衡", 140, 75),
+            ("最小体积", 80, 50),
+        ]:
             btn = QPushButton(name)
             btn.setObjectName("presetBtn")
             btn.setCheckable(True)
-            btn.clicked.connect(lambda checked, d=dpi, q=quality, b=btn: self.apply_preset(d, q, b))
+            btn.clicked.connect(
+                lambda checked, d=dpi, q=quality, b=btn: self.apply_preset(d, q, b)
+            )
             preset_row.addWidget(btn)
             self.presets.append(btn)
         preset_row.addStretch()
@@ -469,9 +502,13 @@ class PDFCompressorWindow(QMainWindow):
         dpi_row.setSpacing(2)
         dpi_header = QHBoxLayout()
         dpi_label = QLabel("DPI（分辨率）")
-        dpi_label.setStyleSheet(f"font-size: 13px; color: {TEXT_PRIMARY}; font-weight: 500;")
+        dpi_label.setStyleSheet(
+            f"font-size: 13px; color: {TEXT_PRIMARY}; font-weight: 500;"
+        )
         self.dpi_value_label = QLabel("140")
-        self.dpi_value_label.setStyleSheet(f"font-size: 13px; color: {ACCENT}; font-weight: 600;")
+        self.dpi_value_label.setStyleSheet(
+            f"font-size: 13px; color: {ACCENT}; font-weight: 600;"
+        )
         dpi_header.addWidget(dpi_label)
         dpi_header.addStretch()
         dpi_header.addWidget(self.dpi_value_label)
@@ -499,9 +536,13 @@ class PDFCompressorWindow(QMainWindow):
         quality_row.setSpacing(2)
         quality_header = QHBoxLayout()
         quality_label = QLabel("图片质量")
-        quality_label.setStyleSheet(f"font-size: 13px; color: {TEXT_PRIMARY}; font-weight: 500;")
+        quality_label.setStyleSheet(
+            f"font-size: 13px; color: {TEXT_PRIMARY}; font-weight: 500;"
+        )
         self.quality_value_label = QLabel("80")
-        self.quality_value_label.setStyleSheet(f"font-size: 13px; color: {ACCENT}; font-weight: 600;")
+        self.quality_value_label.setStyleSheet(
+            f"font-size: 13px; color: {ACCENT}; font-weight: 600;"
+        )
         quality_header.addWidget(quality_label)
         quality_header.addStretch()
         quality_header.addWidget(self.quality_value_label)
@@ -535,7 +576,9 @@ class PDFCompressorWindow(QMainWindow):
         result_inner.setSpacing(6)
 
         self.result_title = QLabel("")
-        self.result_title.setStyleSheet(f"font-size: 14px; font-weight: 600; color: {SUCCESS};")
+        self.result_title.setStyleSheet(
+            f"font-size: 14px; font-weight: 600; color: {SUCCESS};"
+        )
         result_inner.addWidget(self.result_title)
 
         self.result_detail = QLabel("")
@@ -626,7 +669,11 @@ class PDFCompressorWindow(QMainWindow):
             if b.isChecked():
                 cur_dpi = self.dpi_slider.value()
                 cur_q = self.quality_slider.value()
-                for name, d, q in [("高质量", 200, 90), ("均衡", 140, 75), ("最小体积", 80, 50)]:
+                for name, d, q in [
+                    ("高质量", 200, 90),
+                    ("均衡", 140, 75),
+                    ("最小体积", 80, 50),
+                ]:
                     if b.text() == name and (d != cur_dpi or q != cur_q):
                         b.setChecked(False)
 
