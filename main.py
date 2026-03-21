@@ -8,17 +8,231 @@ from PIL import Image
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QLineEdit, QPushButton, QSpinBox, QSlider, QFileDialog,
-    QProgressBar, QMessageBox, QGroupBox, QFormLayout
+    QProgressBar, QMessageBox, QFrame, QGraphicsDropShadowEffect,
+    QSizePolicy, QScrollArea,
 )
-from PyQt6.QtCore import Qt, QThread, pyqtSignal
-from PyQt6.QtGui import QFont
+from PyQt6.QtCore import Qt, QThread, pyqtSignal, QMimeData, QSize
+from PyQt6.QtGui import QFont, QColor, QDragEnterEvent, QDropEvent, QPalette, QIcon, QPainter
+
+
+ACCENT = "#4f6df5"
+ACCENT_HOVER = "#3a56d4"
+ACCENT_PRESSED = "#2d44b8"
+BG = "#f5f7fb"
+CARD_BG = "#ffffff"
+TEXT_PRIMARY = "#1a1d26"
+TEXT_SECONDARY = "#6b7280"
+BORDER = "#e2e6ef"
+SUCCESS = "#10b981"
+DANGER = "#ef4444"
+
+STYLESHEET = f"""
+QMainWindow {{
+    background-color: {BG};
+}}
+QWidget#bottomBar {{
+    background-color: {BG};
+}}
+QLabel {{
+    color: {TEXT_PRIMARY};
+    font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+}}
+QLabel#titleLabel {{
+    font-size: 22px;
+    font-weight: 700;
+    color: {TEXT_PRIMARY};
+}}
+QLabel#subtitleLabel {{
+    font-size: 13px;
+    color: {TEXT_SECONDARY};
+    margin-bottom: 4px;
+}}
+QLabel#sectionLabel {{
+    font-size: 13px;
+    font-weight: 600;
+    color: {TEXT_SECONDARY};
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}}
+QLabel#fileInfoLabel {{
+    font-size: 12px;
+    color: {TEXT_SECONDARY};
+    padding: 2px 0;
+}}
+QLabel#statusLabel {{
+    font-size: 13px;
+    font-weight: 500;
+    color: {TEXT_SECONDARY};
+}}
+
+/* Cards */
+QFrame#card {{
+    background-color: {CARD_BG};
+    border: 1px solid {BORDER};
+    border-radius: 12px;
+    padding: 0px;
+}}
+
+/* Drop Zone */
+QFrame#dropZone {{
+    background-color: {CARD_BG};
+    border: 2px dashed #c5cde0;
+    border-radius: 12px;
+}}
+QFrame#dropZone:hover {{
+    border-color: {ACCENT};
+    background-color: #f0f3ff;
+}}
+QFrame#dropZoneActive {{
+    background-color: {CARD_BG};
+    border: 2px solid {ACCENT};
+    border-radius: 12px;
+}}
+
+/* Line Edits */
+QLineEdit {{
+    font-size: 13px;
+    font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+    padding: 8px 12px;
+    border: 1px solid {BORDER};
+    border-radius: 8px;
+    background-color: {CARD_BG};
+    color: {TEXT_PRIMARY};
+    selection-background-color: {ACCENT};
+}}
+QLineEdit:focus {{
+    border-color: {ACCENT};
+    outline: none;
+}}
+
+/* Buttons */
+QPushButton {{
+    font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+    font-size: 13px;
+    border-radius: 8px;
+    padding: 8px 16px;
+    border: 1px solid {BORDER};
+    background-color: {CARD_BG};
+    color: {TEXT_PRIMARY};
+}}
+QPushButton:hover {{
+    background-color: #f0f2f8;
+    border-color: #c5cde0;
+}}
+QPushButton:pressed {{
+    background-color: #e4e8f0;
+}}
+QPushButton#primaryBtn {{
+    background-color: {ACCENT};
+    color: white;
+    border: none;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 12px 24px;
+    border-radius: 10px;
+}}
+QPushButton#primaryBtn:hover {{
+    background-color: {ACCENT_HOVER};
+}}
+QPushButton#primaryBtn:pressed {{
+    background-color: {ACCENT_PRESSED};
+}}
+QPushButton#primaryBtn:disabled {{
+    background-color: #a8b5d6;
+}}
+QPushButton#presetBtn {{
+    font-size: 12px;
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid {BORDER};
+    background-color: {CARD_BG};
+    color: {TEXT_SECONDARY};
+}}
+QPushButton#presetBtn:hover {{
+    border-color: {ACCENT};
+    color: {ACCENT};
+    background-color: #f0f3ff;
+}}
+QPushButton#presetBtn:checked {{
+    border-color: {ACCENT};
+    color: white;
+    background-color: {ACCENT};
+}}
+
+/* Sliders */
+QSlider::groove:horizontal {{
+    height: 6px;
+    background: #e2e6ef;
+    border-radius: 3px;
+}}
+QSlider::handle:horizontal {{
+    background: {ACCENT};
+    width: 16px;
+    height: 16px;
+    margin: -5px 0;
+    border-radius: 8px;
+    border: 2px solid white;
+}}
+QSlider::handle:horizontal:hover {{
+    background: {ACCENT_HOVER};
+    width: 18px;
+    height: 18px;
+    margin: -6px 0;
+    border-radius: 9px;
+}}
+QSlider::sub-page:horizontal {{
+    background: {ACCENT};
+    border-radius: 3px;
+}}
+
+/* SpinBox */
+QSpinBox {{
+    font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+    font-size: 13px;
+    padding: 6px 8px;
+    border: 1px solid {BORDER};
+    border-radius: 8px;
+    background-color: {CARD_BG};
+    color: {TEXT_PRIMARY};
+}}
+QSpinBox:focus {{
+    border-color: {ACCENT};
+}}
+QSpinBox::up-button, QSpinBox::down-button {{
+    width: 20px;
+    border: none;
+    background: transparent;
+}}
+
+/* Progress Bar */
+QProgressBar {{
+    height: 8px;
+    border: none;
+    border-radius: 4px;
+    background-color: #e2e6ef;
+    text-align: center;
+}}
+QProgressBar::chunk {{
+    border-radius: 4px;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 {ACCENT}, stop:1 #818cf8);
+}}
+"""
+
+
+def format_size(size_bytes):
+    if size_bytes < 1024:
+        return f"{size_bytes} B"
+    elif size_bytes < 1024 * 1024:
+        return f"{size_bytes / 1024:.1f} KB"
+    else:
+        return f"{size_bytes / 1024 / 1024:.2f} MB"
 
 
 class CompressWorker(QThread):
-    """后台线程处理PDF压缩"""
-    progress = pyqtSignal(int, int)  # 当前页, 总页数
-    finished = pyqtSignal(str)  # 完成消息
-    error = pyqtSignal(str)  # 错误消息
+    progress = pyqtSignal(int, int)
+    finished = pyqtSignal(str, float, float)
+    error = pyqtSignal(str)
 
     def __init__(self, input_pdf, output_pdf, dpi, quality):
         super().__init__()
@@ -34,7 +248,6 @@ class CompressWorker(QThread):
             self.error.emit(str(e))
 
     def compress_pdf(self):
-        """压缩PDF文件 - 只压缩图片，保留文字和其他内容"""
         doc = fitz.open(self.input_pdf)
         total_pages = len(doc)
         processed_xrefs = set()
@@ -79,195 +292,374 @@ class CompressWorker(QThread):
         doc.ez_save(self.output_pdf)
         doc.close()
 
-        # 计算压缩后文件大小
         original_size = os.path.getsize(self.input_pdf)
         compressed_size = os.path.getsize(self.output_pdf)
-        ratio = (1 - compressed_size / original_size) * 100
-        
-        self.finished.emit(
-            f"压缩完成！\n"
-            f"原文件大小: {original_size / 1024 / 1024:.2f} MB\n"
-            f"压缩后大小: {compressed_size / 1024 / 1024:.2f} MB\n"
-            f"压缩率: {ratio:.1f}%"
+        self.finished.emit(self.output_pdf, original_size, compressed_size)
+
+
+class DropZone(QFrame):
+    file_dropped = pyqtSignal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAcceptDrops(True)
+        self.setObjectName("dropZone")
+        self.setMinimumHeight(100)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        layout = QVBoxLayout(self)
+        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.setSpacing(6)
+
+        icon_label = QLabel("📄")
+        icon_label.setStyleSheet("font-size: 32px; background: transparent; border: none;")
+        icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(icon_label)
+
+        hint = QLabel("拖放 PDF 文件到此处，或点击选择")
+        hint.setStyleSheet(f"font-size: 13px; color: {TEXT_SECONDARY}; background: transparent; border: none;")
+        hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(hint)
+
+    def dragEnterEvent(self, event: QDragEnterEvent):
+        if event.mimeData().hasUrls():
+            for url in event.mimeData().urls():
+                if url.toLocalFile().lower().endswith(".pdf"):
+                    event.acceptProposedAction()
+                    self.setObjectName("dropZoneActive")
+                    self.style().unpolish(self)
+                    self.style().polish(self)
+                    return
+        event.ignore()
+
+    def dragLeaveEvent(self, event):
+        self.setObjectName("dropZone")
+        self.style().unpolish(self)
+        self.style().polish(self)
+
+    def dropEvent(self, event: QDropEvent):
+        self.setObjectName("dropZone")
+        self.style().unpolish(self)
+        self.style().polish(self)
+        for url in event.mimeData().urls():
+            path = url.toLocalFile()
+            if path.lower().endswith(".pdf"):
+                self.file_dropped.emit(path)
+                return
+
+    def mousePressEvent(self, event):
+        file_path, _ = QFileDialog.getOpenFileName(
+            self, "选择 PDF 文件", "", "PDF 文件 (*.pdf)"
         )
+        if file_path:
+            self.file_dropped.emit(file_path)
+
+
+def make_card():
+    frame = QFrame()
+    frame.setObjectName("card")
+    return frame
+
+
+def add_shadow(widget, blur=20, offset_y=4, opacity=30):
+    shadow = QGraphicsDropShadowEffect()
+    shadow.setBlurRadius(blur)
+    shadow.setOffset(0, offset_y)
+    shadow.setColor(QColor(0, 0, 0, opacity))
+    widget.setGraphicsEffect(shadow)
 
 
 class PDFCompressorWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("PDF 压缩工具")
-        self.setMinimumSize(500, 350)
+        self.setMinimumSize(520, 560)
+        self.resize(540, 620)
         self.init_ui()
 
     def init_ui(self):
-        central_widget = QWidget()
-        self.setCentralWidget(central_widget)
-        layout = QVBoxLayout(central_widget)
-        layout.setSpacing(15)
-        layout.setContentsMargins(20, 20, 20, 20)
+        central = QWidget()
+        self.setCentralWidget(central)
+        outer = QVBoxLayout(central)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
 
-        # 文件选择区域
-        file_group = QGroupBox("文件设置")
-        file_layout = QFormLayout()
-        file_layout.setSpacing(10)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
 
-        # 源文件选择
-        source_layout = QHBoxLayout()
-        self.source_edit = QLineEdit()
-        self.source_edit.setPlaceholderText("选择要压缩的PDF文件...")
-        self.source_edit.textChanged.connect(self.on_source_changed)
-        source_btn = QPushButton("浏览...")
-        source_btn.setFixedWidth(80)
-        source_btn.clicked.connect(self.select_source_file)
-        source_layout.addWidget(self.source_edit)
-        source_layout.addWidget(source_btn)
-        file_layout.addRow("源文件:", source_layout)
+        scroll_content = QWidget()
+        scroll_content.setStyleSheet("background: transparent;")
+        root = QVBoxLayout(scroll_content)
+        root.setSpacing(14)
+        root.setContentsMargins(28, 24, 28, 12)
 
-        # 输出目录选择
-        output_layout = QHBoxLayout()
+        # ── 标题 ──
+        title = QLabel("PDF 压缩工具")
+        title.setObjectName("titleLabel")
+        root.addWidget(title)
+
+        subtitle = QLabel("压缩 PDF 中的图片以减小文件体积，文字内容保持不变")
+        subtitle.setObjectName("subtitleLabel")
+        root.addWidget(subtitle)
+
+        # ── 拖放区域 ──
+        self.drop_zone = DropZone()
+        self.drop_zone.file_dropped.connect(self.on_file_selected)
+        add_shadow(self.drop_zone, blur=16, offset_y=2, opacity=20)
+        root.addWidget(self.drop_zone)
+
+        # ── 文件信息 ──
+        self.file_info_label = QLabel("")
+        self.file_info_label.setObjectName("fileInfoLabel")
+        self.file_info_label.setVisible(False)
+        root.addWidget(self.file_info_label)
+
+        # ── 输出目录 ──
+        output_card = make_card()
+        output_inner = QVBoxLayout(output_card)
+        output_inner.setContentsMargins(16, 12, 16, 12)
+        output_inner.setSpacing(6)
+
+        output_title = QLabel("输出目录")
+        output_title.setObjectName("sectionLabel")
+        output_inner.addWidget(output_title)
+
+        output_row = QHBoxLayout()
+        output_row.setSpacing(8)
         self.output_edit = QLineEdit()
-        self.output_edit.setPlaceholderText("默认为源文件所在目录")
-        output_btn = QPushButton("浏览...")
-        output_btn.setFixedWidth(80)
+        self.output_edit.setPlaceholderText("默认保存到源文件所在目录")
+        output_btn = QPushButton("浏览")
+        output_btn.setFixedWidth(72)
         output_btn.clicked.connect(self.select_output_dir)
-        output_layout.addWidget(self.output_edit)
-        output_layout.addWidget(output_btn)
-        file_layout.addRow("输出目录:", output_layout)
+        output_row.addWidget(self.output_edit)
+        output_row.addWidget(output_btn)
+        output_inner.addLayout(output_row)
 
-        file_group.setLayout(file_layout)
-        layout.addWidget(file_group)
+        add_shadow(output_card, blur=12, offset_y=2, opacity=15)
+        root.addWidget(output_card)
 
-        # 压缩参数区域
-        params_group = QGroupBox("压缩参数")
-        params_layout = QFormLayout()
-        params_layout.setSpacing(10)
+        # ── 压缩参数 ──
+        params_card = make_card()
+        params_inner = QVBoxLayout(params_card)
+        params_inner.setContentsMargins(16, 12, 16, 12)
+        params_inner.setSpacing(10)
 
-        # DPI设置
-        dpi_layout = QHBoxLayout()
+        params_title = QLabel("压缩参数")
+        params_title.setObjectName("sectionLabel")
+        params_inner.addWidget(params_title)
+
+        # 预设按钮
+        preset_row = QHBoxLayout()
+        preset_row.setSpacing(8)
+        self.presets = []
+        for name, dpi, quality in [("高质量", 200, 90), ("均衡", 140, 75), ("最小体积", 80, 50)]:
+            btn = QPushButton(name)
+            btn.setObjectName("presetBtn")
+            btn.setCheckable(True)
+            btn.clicked.connect(lambda checked, d=dpi, q=quality, b=btn: self.apply_preset(d, q, b))
+            preset_row.addWidget(btn)
+            self.presets.append(btn)
+        preset_row.addStretch()
+        params_inner.addLayout(preset_row)
+
+        # DPI
+        dpi_row = QVBoxLayout()
+        dpi_row.setSpacing(2)
+        dpi_header = QHBoxLayout()
+        dpi_label = QLabel("DPI（分辨率）")
+        dpi_label.setStyleSheet(f"font-size: 13px; color: {TEXT_PRIMARY}; font-weight: 500;")
+        self.dpi_value_label = QLabel("140")
+        self.dpi_value_label.setStyleSheet(f"font-size: 13px; color: {ACCENT}; font-weight: 600;")
+        dpi_header.addWidget(dpi_label)
+        dpi_header.addStretch()
+        dpi_header.addWidget(self.dpi_value_label)
+        dpi_row.addLayout(dpi_header)
+
         self.dpi_slider = QSlider(Qt.Orientation.Horizontal)
         self.dpi_slider.setRange(50, 300)
         self.dpi_slider.setValue(140)
-        self.dpi_slider.valueChanged.connect(self.on_dpi_slider_changed)
-        self.dpi_spin = QSpinBox()
-        self.dpi_spin.setRange(50, 300)
-        self.dpi_spin.setValue(140)
-        self.dpi_spin.setFixedWidth(70)
-        self.dpi_spin.valueChanged.connect(self.on_dpi_spin_changed)
-        dpi_layout.addWidget(self.dpi_slider)
-        dpi_layout.addWidget(self.dpi_spin)
-        params_layout.addRow("DPI (分辨率):", dpi_layout)
+        self.dpi_slider.valueChanged.connect(self.on_dpi_changed)
+        dpi_row.addWidget(self.dpi_slider)
 
-        # 质量设置
-        quality_layout = QHBoxLayout()
+        range_hint = QHBoxLayout()
+        lo = QLabel("50")
+        lo.setStyleSheet(f"font-size: 11px; color: {TEXT_SECONDARY};")
+        hi = QLabel("300")
+        hi.setStyleSheet(f"font-size: 11px; color: {TEXT_SECONDARY};")
+        range_hint.addWidget(lo)
+        range_hint.addStretch()
+        range_hint.addWidget(hi)
+        dpi_row.addLayout(range_hint)
+        params_inner.addLayout(dpi_row)
+
+        # Quality
+        quality_row = QVBoxLayout()
+        quality_row.setSpacing(2)
+        quality_header = QHBoxLayout()
+        quality_label = QLabel("图片质量")
+        quality_label.setStyleSheet(f"font-size: 13px; color: {TEXT_PRIMARY}; font-weight: 500;")
+        self.quality_value_label = QLabel("80")
+        self.quality_value_label.setStyleSheet(f"font-size: 13px; color: {ACCENT}; font-weight: 600;")
+        quality_header.addWidget(quality_label)
+        quality_header.addStretch()
+        quality_header.addWidget(self.quality_value_label)
+        quality_row.addLayout(quality_header)
+
         self.quality_slider = QSlider(Qt.Orientation.Horizontal)
         self.quality_slider.setRange(10, 100)
         self.quality_slider.setValue(80)
-        self.quality_slider.valueChanged.connect(self.on_quality_slider_changed)
-        self.quality_spin = QSpinBox()
-        self.quality_spin.setRange(10, 100)
-        self.quality_spin.setValue(80)
-        self.quality_spin.setFixedWidth(70)
-        self.quality_spin.valueChanged.connect(self.on_quality_spin_changed)
-        quality_layout.addWidget(self.quality_slider)
-        quality_layout.addWidget(self.quality_spin)
-        params_layout.addRow("质量 (1-100):", quality_layout)
+        self.quality_slider.valueChanged.connect(self.on_quality_changed)
+        quality_row.addWidget(self.quality_slider)
 
-        params_group.setLayout(params_layout)
-        layout.addWidget(params_group)
+        q_range_hint = QHBoxLayout()
+        q_lo = QLabel("10")
+        q_lo.setStyleSheet(f"font-size: 11px; color: {TEXT_SECONDARY};")
+        q_hi = QLabel("100")
+        q_hi.setStyleSheet(f"font-size: 11px; color: {TEXT_SECONDARY};")
+        q_range_hint.addWidget(q_lo)
+        q_range_hint.addStretch()
+        q_range_hint.addWidget(q_hi)
+        quality_row.addLayout(q_range_hint)
+        params_inner.addLayout(quality_row)
 
-        # 进度条
+        add_shadow(params_card, blur=12, offset_y=2, opacity=15)
+        root.addWidget(params_card)
+
+        # ── 结果卡片（隐藏，完成后显示） ──
+        self.result_card = make_card()
+        self.result_card.setVisible(False)
+        result_inner = QVBoxLayout(self.result_card)
+        result_inner.setContentsMargins(16, 12, 16, 12)
+        result_inner.setSpacing(6)
+
+        self.result_title = QLabel("")
+        self.result_title.setStyleSheet(f"font-size: 14px; font-weight: 600; color: {SUCCESS};")
+        result_inner.addWidget(self.result_title)
+
+        self.result_detail = QLabel("")
+        self.result_detail.setObjectName("fileInfoLabel")
+        self.result_detail.setWordWrap(True)
+        result_inner.addWidget(self.result_detail)
+
+        self.open_folder_btn = QPushButton("打开所在文件夹")
+        self.open_folder_btn.setFixedWidth(140)
+        self.open_folder_btn.clicked.connect(self.open_output_folder)
+        result_inner.addWidget(self.open_folder_btn)
+
+        add_shadow(self.result_card, blur=12, offset_y=2, opacity=15)
+        root.addWidget(self.result_card)
+
+        root.addStretch()
+
+        scroll.setWidget(scroll_content)
+        outer.addWidget(scroll, 1)
+
+        # ── 底部固定区域（进度 + 按钮），不参与滚动 ──
+        bottom = QWidget()
+        bottom.setObjectName("bottomBar")
+        bottom_layout = QVBoxLayout(bottom)
+        bottom_layout.setContentsMargins(28, 8, 28, 16)
+        bottom_layout.setSpacing(8)
+
         self.progress_bar = QProgressBar()
+        self.progress_bar.setFixedHeight(8)
+        self.progress_bar.setTextVisible(False)
+        self.progress_bar.setMaximum(100)
+        self.progress_bar.setValue(0)
         self.progress_bar.setVisible(False)
-        layout.addWidget(self.progress_bar)
+        bottom_layout.addWidget(self.progress_bar)
 
-        # 状态标签
         self.status_label = QLabel("")
+        self.status_label.setObjectName("statusLabel")
         self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(self.status_label)
+        self.status_label.setFixedHeight(20)
+        bottom_layout.addWidget(self.status_label)
 
-        # 开始按钮
         self.start_btn = QPushButton("开始压缩")
-        self.start_btn.setFixedHeight(40)
-        self.start_btn.setFont(QFont("Microsoft YaHei", 11))
+        self.start_btn.setObjectName("primaryBtn")
+        self.start_btn.setFixedHeight(46)
+        self.start_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.start_btn.clicked.connect(self.start_compression)
-        layout.addWidget(self.start_btn)
+        bottom_layout.addWidget(self.start_btn)
 
-        layout.addStretch()
+        outer.addWidget(bottom)
 
-    def select_source_file(self):
-        file_path, _ = QFileDialog.getOpenFileName(
-            self, "选择PDF文件", "", "PDF文件 (*.pdf)"
-        )
-        if file_path:
-            self.source_edit.setText(file_path)
+        self.source_path = ""
+        self.last_output_path = ""
 
-    def on_source_changed(self, text):
-        """源文件改变时自动设置输出目录"""
-        if text and os.path.exists(text):
-            dir_path = os.path.dirname(text)
-            if not self.output_edit.text():
-                self.output_edit.setText(dir_path)
+    # ── Slots ──
+
+    def on_file_selected(self, path):
+        self.source_path = path
+        size = os.path.getsize(path)
+        name = Path(path).name
+        self.file_info_label.setText(f"已选择: {name}  ({format_size(size)})")
+        self.file_info_label.setVisible(True)
+        self.result_card.setVisible(False)
+
+        if not self.output_edit.text():
+            self.output_edit.setText(str(Path(path).parent))
 
     def select_output_dir(self):
         dir_path = QFileDialog.getExistingDirectory(self, "选择输出目录")
         if dir_path:
             self.output_edit.setText(dir_path)
 
-    def on_dpi_slider_changed(self, value):
-        self.dpi_spin.blockSignals(True)
-        self.dpi_spin.setValue(value)
-        self.dpi_spin.blockSignals(False)
+    def on_dpi_changed(self, value):
+        self.dpi_value_label.setText(str(value))
+        self.uncheck_presets()
 
-    def on_dpi_spin_changed(self, value):
-        self.dpi_slider.blockSignals(True)
-        self.dpi_slider.setValue(value)
-        self.dpi_slider.blockSignals(False)
+    def on_quality_changed(self, value):
+        self.quality_value_label.setText(str(value))
+        self.uncheck_presets()
 
-    def on_quality_slider_changed(self, value):
-        self.quality_spin.blockSignals(True)
-        self.quality_spin.setValue(value)
-        self.quality_spin.blockSignals(False)
+    def apply_preset(self, dpi, quality, btn):
+        for b in self.presets:
+            b.setChecked(b is btn)
+        self.dpi_slider.setValue(dpi)
+        self.quality_slider.setValue(quality)
 
-    def on_quality_spin_changed(self, value):
-        self.quality_slider.blockSignals(True)
-        self.quality_slider.setValue(value)
-        self.quality_slider.blockSignals(False)
+    def uncheck_presets(self):
+        for b in self.presets:
+            if b.isChecked():
+                cur_dpi = self.dpi_slider.value()
+                cur_q = self.quality_slider.value()
+                for name, d, q in [("高质量", 200, 90), ("均衡", 140, 75), ("最小体积", 80, 50)]:
+                    if b.text() == name and (d != cur_dpi or q != cur_q):
+                        b.setChecked(False)
 
     def start_compression(self):
-        input_path = self.source_edit.text().strip()
+        if not self.source_path:
+            QMessageBox.warning(self, "提示", "请先选择要压缩的 PDF 文件")
+            return
+
+        if not os.path.exists(self.source_path):
+            QMessageBox.warning(self, "提示", "源文件不存在，请重新选择")
+            return
+
         output_dir = self.output_edit.text().strip()
-
-        # 验证输入
-        if not input_path:
-            QMessageBox.warning(self, "警告", "请选择要压缩的PDF文件！")
-            return
-
-        if not os.path.exists(input_path):
-            QMessageBox.warning(self, "警告", "源文件不存在！")
-            return
-
-        # 设置输出路径
         if not output_dir:
-            output_dir = os.path.dirname(input_path)
+            output_dir = str(Path(self.source_path).parent)
 
         if not os.path.exists(output_dir):
             os.makedirs(output_dir)
 
-        # 生成输出文件名
-        filename = Path(input_path).stem
+        filename = Path(self.source_path).stem
         output_path = os.path.join(output_dir, f"{filename}_compressed.pdf")
 
-        # 获取参数
-        dpi = self.dpi_spin.value()
-        quality = self.quality_spin.value()
+        dpi = self.dpi_slider.value()
+        quality = self.quality_slider.value()
 
-        # 开始压缩
         self.start_btn.setEnabled(False)
+        self.start_btn.setText("压缩中…")
         self.progress_bar.setVisible(True)
         self.progress_bar.setValue(0)
-        self.status_label.setText("正在压缩...")
+        self.result_card.setVisible(False)
+        self.status_label.setText("正在压缩，请稍候…")
 
-        self.worker = CompressWorker(input_path, output_path, dpi, quality)
+        self.worker = CompressWorker(self.source_path, output_path, dpi, quality)
         self.worker.progress.connect(self.on_progress)
         self.worker.finished.connect(self.on_finished)
         self.worker.error.connect(self.on_error)
@@ -276,24 +668,46 @@ class PDFCompressorWindow(QMainWindow):
     def on_progress(self, current, total):
         self.progress_bar.setMaximum(total)
         self.progress_bar.setValue(current)
-        self.status_label.setText(f"正在处理第 {current}/{total} 页...")
+        self.status_label.setText(f"正在处理  {current} / {total}  页")
 
-    def on_finished(self, message):
+    def on_finished(self, output_path, original_size, compressed_size):
+        self.last_output_path = output_path
         self.start_btn.setEnabled(True)
+        self.start_btn.setText("开始压缩")
         self.progress_bar.setVisible(False)
-        self.status_label.setText("压缩完成！")
-        QMessageBox.information(self, "完成", message)
+        self.status_label.setText("")
+
+        ratio = (1 - compressed_size / original_size) * 100 if original_size else 0
+
+        self.result_title.setText(f"压缩完成  —  体积减少 {ratio:.1f}%")
+        self.result_detail.setText(
+            f"{format_size(original_size)}  →  {format_size(compressed_size)}\n"
+            f"保存至: {output_path}"
+        )
+        self.result_card.setVisible(True)
 
     def on_error(self, message):
         self.start_btn.setEnabled(True)
+        self.start_btn.setText("开始压缩")
         self.progress_bar.setVisible(False)
-        self.status_label.setText("压缩失败")
-        QMessageBox.critical(self, "错误", f"压缩过程中发生错误:\n{message}")
+        self.status_label.setText("")
+        QMessageBox.critical(self, "压缩失败", f"处理过程中发生错误:\n{message}")
+
+    def open_output_folder(self):
+        if self.last_output_path:
+            folder = str(Path(self.last_output_path).parent)
+            os.startfile(folder)
 
 
 def main():
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
+    app.setStyleSheet(STYLESHEET)
+
+    font = QFont("Microsoft YaHei", 10)
+    font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
+    app.setFont(font)
+
     window = PDFCompressorWindow()
     window.show()
     sys.exit(app.exec())
