@@ -5,7 +5,7 @@ from pathlib import Path
 
 import fitz
 from PIL import Image
-from PyQt6.QtCore import Qt, QThread, pyqtSignal
+from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import (
     QColor,
     QDragEnterEvent,
@@ -428,9 +428,6 @@ class PDFCompressorWindow(QMainWindow):
         root.setContentsMargins(28, 24, 28, 12)
 
         # ── 标题 ──
-        title = QLabel("PDF 压缩工具")
-        title.setObjectName("titleLabel")
-        root.addWidget(title)
 
         subtitle = QLabel("压缩 PDF 中的图片以减小文件体积，文字内容保持不变")
         subtitle.setObjectName("subtitleLabel")
@@ -602,6 +599,7 @@ class PDFCompressorWindow(QMainWindow):
         root.addStretch()
 
         scroll.setWidget(scroll_content)
+        self.scroll_area = scroll
         outer.addWidget(scroll, 1)
 
         # ── 底部固定区域（进度 + 按钮），不参与滚动 ──
@@ -746,6 +744,13 @@ class PDFCompressorWindow(QMainWindow):
             f"保存至: {output_path}"
         )
         self.result_card.setVisible(True)
+
+        QTimer.singleShot(
+            50,
+            lambda: self.scroll_area.verticalScrollBar().setValue(
+                self.scroll_area.verticalScrollBar().maximum()
+            ),
+        )
 
     def on_error(self, message):
         self.start_btn.setEnabled(True)
