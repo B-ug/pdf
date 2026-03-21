@@ -34,27 +34,36 @@ class CompressWorker(QThread):
             self.error.emit(str(e))
 
     def compress_pdf(self):
-        """压缩PDF文件"""
+        """压缩PDF文件 - 只压缩图片，保留文字和其他内容"""
         doc = fitz.open(self.input_pdf)
-        compressed_doc = fitz.open()
         total_pages = len(doc)
+        processed_xrefs = set()
 
         for page_num in range(total_pages):
             self.progress.emit(page_num + 1, total_pages)
-            
+
             page = doc.load_page(page_num)
-            new_page = compressed_doc.new_page(width=page.rect.width, height=page.rect.height)
             image_list = page.get_images(full=True)
 
             for img in image_list:
                 xref = img[0]
-                base_image = doc.extract_image(xref)
+                if xref in processed_xrefs:
+                    continue
+                processed_xrefs.add(xref)
+
+                try:
+                    base_image = doc.extract_image(xref)
+                except Exception:
+                    continue
                 image_bytes = base_image["image"]
 
                 image = Image.open(BytesIO(image_bytes))
-                original_size = image.size
-                new_size = (int(original_size[0] * self.dpi / 300), int(original_size[1] * self.dpi / 300))
-                image = image.resize(new_size, Image.Resampling.LANCZOS)
+                original_width, original_height = image.size
+
+                scale = self.dpi / 300
+                if scale < 1:
+                    new_size = (max(1, int(original_width * scale)), max(1, int(original_height * scale)))
+                    image = image.resize(new_size, Image.Resampling.LANCZOS)
 
                 if image.mode in ("RGBA", "P"):
                     image = image.convert("RGB")
@@ -62,11 +71,12 @@ class CompressWorker(QThread):
                 img_buffer = BytesIO()
                 image.save(img_buffer, format="JPEG", quality=self.quality, dpi=(self.dpi, self.dpi))
                 img_buffer.seek(0)
+                compressed_bytes = img_buffer.read()
 
-                new_page.insert_image(page.rect, stream=img_buffer.read())
+                if len(compressed_bytes) < len(image_bytes):
+                    page.replace_image(xref, stream=compressed_bytes)
 
-        compressed_doc.save(self.output_pdf)
-        compressed_doc.close()
+        doc.ez_save(self.output_pdf)
         doc.close()
 
         # 计算压缩后文件大小
