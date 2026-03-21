@@ -312,7 +312,12 @@ class CompressWorker(QThread):
                 if len(compressed_bytes) < len(image_bytes):
                     page.replace_image(xref, stream=compressed_bytes)
 
-        doc.ez_save(self.output_pdf)
+        doc.save(
+            self.output_pdf,
+            garbage=4,
+            deflate=True,
+            clean=True,
+        )
         doc.close()
 
         original_size = os.path.getsize(self.input_pdf)
@@ -726,7 +731,16 @@ class PDFCompressorWindow(QMainWindow):
 
         ratio = (1 - compressed_size / original_size) * 100 if original_size else 0
 
-        self.result_title.setText(f"压缩完成  —  体积减少 {ratio:.1f}%")
+        if compressed_size < original_size:
+            self.result_title.setText(f"压缩完成  —  体积减少 {ratio:.1f}%")
+            self.result_title.setStyleSheet(
+                f"font-size: 14px; font-weight: 600; color: {SUCCESS};"
+            )
+        else:
+            self.result_title.setText("压缩完成  —  文件已是最优，无法进一步缩小")
+            self.result_title.setStyleSheet(
+                f"font-size: 14px; font-weight: 600; color: {TEXT_SECONDARY};"
+            )
         self.result_detail.setText(
             f"{format_size(original_size)}  →  {format_size(compressed_size)}\n"
             f"保存至: {output_path}"
