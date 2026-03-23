@@ -11,6 +11,7 @@ from PyQt6.QtGui import (
     QDragEnterEvent,
     QDropEvent,
     QFont,
+    QIcon,
 )
 from PyQt6.QtWidgets import (
     QApplication,
@@ -29,6 +30,11 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+def resource_path(relative_path: str) -> Path:
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
+    return base / relative_path
+
 
 ACCENT = "#4f6df5"
 ACCENT_HOVER = "#3a56d4"
@@ -405,6 +411,9 @@ class PDFCompressorWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("PDF 压缩工具")
+        icon_path = resource_path("assets/压缩文件.ico")
+        if icon_path.exists():
+            self.setWindowIcon(QIcon(str(icon_path)))
         self.setMinimumSize(520, 560)
         self.resize(540, 620)
         self.init_ui()
@@ -767,6 +776,9 @@ class PDFCompressorWindow(QMainWindow):
 
 def main():
     app = QApplication(sys.argv)
+    icon_path = resource_path("assets/压缩文件.ico")
+    if icon_path.exists():
+        app.setWindowIcon(QIcon(str(icon_path)))
     app.setStyle("Fusion")
     app.setStyleSheet(STYLESHEET)
 

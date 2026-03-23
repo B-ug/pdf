@@ -42,7 +42,7 @@ uv run python main.py
 
 ```bash
 uv add pyinstaller --dev
-uv run pyinstaller --onefile --windowed --name "PDF压缩工具" main.py
+uv run pyinstaller PDF压缩工具.spec --noconfirm
 ```
 
 生成的 exe 文件位于 `dist/` 目录。
